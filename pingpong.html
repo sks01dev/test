@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ping Pong</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050a0f;--surface:#0c1520;
+  --accent:#00e5ff;--accent2:#ff3d71;
+  --glow:rgba(0,229,255,0.35);--glow2:rgba(255,61,113,0.35);
+  --text:#e0f7ff;--muted:#4a7a8a;
+}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Space Mono',monospace;
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  overflow:hidden;user-select:none;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 50%,rgba(0,229,255,0.06) 0%,transparent 70%),
+    radial-gradient(ellipse 60% 40% at 80% 50%,rgba(255,61,113,0.06) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+.wrapper{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;}
+.scoreboard{display:flex;align-items:center;justify-content:center;width:700px;gap:0;}
+.score-side{display:flex;flex-direction:column;align-items:center;flex:1;}
+.player-label{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+.score-val{font-family:'Orbitron',monospace;font-size:48px;font-weight:900;line-height:1;transition:transform 0.15s cubic-bezier(.34,1.56,.64,1);}
+#score-left{color:var(--accent);text-shadow:0 0 30px var(--glow);}
+#score-right{color:var(--accent2);text-shadow:0 0 30px var(--glow2);}
+.score-val.pop{transform:scale(1.4);}
+.score-divider{font-family:'Orbitron',monospace;font-size:28px;color:var(--muted);padding:0 16px;align-self:flex-end;padding-bottom:6px;}
+.rally-row{display:flex;align-items:center;justify-content:center;gap:8px;height:20px;}
+.rally-badge{
+  font-family:'Orbitron',monospace;font-size:10px;letter-spacing:2px;
+  padding:3px 10px;border-radius:20px;
+  border:1px solid var(--accent);color:var(--accent);
+  opacity:0;transition:opacity 0.3s,transform 0.3s;transform:scale(0.8);
+}
+.rally-badge.visible{opacity:1;transform:scale(1);}
+.canvas-wrap{
+  position:relative;border-radius:12px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,229,255,0.15),0 0 60px rgba(0,229,255,0.08),0 32px 64px rgba(0,0,0,0.6);
+}
+#court{display:block;background:var(--surface);}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:12px;transition:opacity 0.05s;}
+.bottom-bar{display:flex;align-items:center;justify-content:space-between;width:700px;gap:12px;}
+.hint{font-size:10px;color:var(--muted);letter-spacing:1px;}
+.pause-btn{
+  font-family:'Orbitron',monospace;font-size:9px;letter-spacing:2px;
+  padding:6px 14px;border-radius:4px;border:1px solid var(--muted);
+  color:var(--muted);background:transparent;cursor:pointer;
+  transition:all 0.15s;text-transform:uppercase;
+}
+.pause-btn:hover{border-color:var(--text);color:var(--text);}
+.overlay{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(5,10,15,0.88);backdrop-filter:blur(6px);
+  border-radius:12px;z-index:10;transition:opacity 0.3s;
+}
+.overlay.hidden{opacity:0;pointer-events:none;}
+.overlay-title{font-family:'Orbitron',monospace;font-size:32px;font-weight:900;letter-spacing:4px;margin-bottom:6px;}
+.overlay-sub{font-size:11px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-bottom:24px;}
+.option-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px;margin-bottom:22px;width:340px;}
+.opt-label{font-size:9px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:7px;}
+.toggle-row{display:flex;gap:6px;}
+.tog-btn{
+  font-family:'Orbitron',monospace;font-size:9px;padding:5px 10px;
+  border-radius:4px;border:1px solid var(--muted);color:var(--muted);
+  background:transparent;cursor:pointer;letter-spacing:1px;flex:1;
+  transition:all 0.15s;text-align:center;
+}
+.tog-btn.active{border-color:var(--accent);color:var(--accent);box-shadow:0 0 10px var(--glow);}
+.overlay-btn{
+  font-family:'Orbitron',monospace;font-size:13px;font-weight:700;
+  letter-spacing:3px;padding:14px 48px;border-radius:8px;
+  border:1.5px solid var(--accent);color:var(--accent);
+  background:transparent;cursor:pointer;text-transform:uppercase;transition:all 0.15s;margin-top:4px;
+}
+.overlay-btn:hover{background:rgba(0,229,255,0.14);box-shadow:0 0 24px var(--glow);}
+.pause-title{font-family:'Orbitron',monospace;font-size:22px;font-weight:700;letter-spacing:4px;color:var(--muted);margin-bottom:16px;}
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="scoreboard">
+    <div class="score-side">
+      <div class="player-label">You</div>
+      <div class="score-val" id="score-left">0</div>
+    </div>
+    <div class="score-divider">:</div>
+    <div class="score-side">
+      <div class="player-label">CPU</div>
+      <div class="score-val" id="score-right">0</div>
+    </div>
+  </div>
+  <div class="rally-row">
+    <div class="rally-badge" id="rally-badge">RALLY x1</div>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="court" width="700" height="420"></canvas>
+    <div id="flash"></div>
+    <div class="overlay" id="overlay">
+      <div class="overlay-title" id="overlay-title" style="color:var(--accent);">PING PONG</div>
+      <div class="overlay-sub" id="overlay-sub">First to 7 wins</div>
+      <div class="option-grid">
+        <div>
+          <div class="opt-label">Difficulty</div>
+          <div class="toggle-row">
+            <button class="tog-btn" data-speed="slow">Easy</button>
+            <button class="tog-btn active" data-speed="normal">Normal</button>
+            <button class="tog-btn" data-speed="fast">Hard</button>
+          </div>
+        </div>
+        <div>
+          <div class="opt-label">Controls</div>
+          <div class="toggle-row">
+            <button class="tog-btn active" data-ctrl="mouse">Mouse</button>
+            <button class="tog-btn" data-ctrl="keys">W / S Keys</button>
+          </div>
+        </div>
+      </div>
+      <button class="overlay-btn" id="start-btn">START</button>
+    </div>
+    <div class="overlay hidden" id="pause-overlay">
+      <div class="pause-title">PAUSED</div>
+      <button class="overlay-btn" id="resume-btn" style="margin-bottom:10px;">RESUME</button>
+      <button class="tog-btn" id="menu-btn" style="width:150px;font-size:10px;padding:8px;">MAIN MENU</button>
+    </div>
+  </div>
+  <div class="bottom-bar">
+    <div class="hint" id="hint">Move mouse to control paddle &nbsp;·&nbsp; P to pause</div>
+    <button class="pause-btn" id="pause-btn">&#9646;&#9646; PAUSE</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('court');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const PADDLE_W = 12, PADDLE_H = 80, PADDLE_MARGIN = 18, WIN_SCORE = 7;
+
+// ── Audio ──────────────────────────────────────────────────────
+let audioCtx = null;
+function getAC() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function beep(freq, dur, vol, type) {
+  try {
+    const ac = getAC();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.15, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.start(); o.stop(ac.currentTime + dur);
+  } catch(e) {}
+}
+
+// ── State ──────────────────────────────────────────────────────
+const speeds = {
+  slow:   { ball: 5,    ai: 3.0 },
+  normal: { ball: 7.5,  ai: 4.8 },
+  fast:   { ball: 10.5, ai: 6.8 }
+};
+let speedMode = 'normal', controlMode = 'mouse', gameState = 'idle';
+let ball, leftPaddle, rightPaddle;
+let scoreL = 0, scoreR = 0, rallyCount = 0;
+let particles = [], trails = [];
+let prevPaddleY = 0, paddleVyL = 0;
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// ── Input ──────────────────────────────────────────────────────
+let mouseY = H / 2;
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseY = e.clientY - r.top;
+});
+const keys = {};
+window.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','w','s','W','S',' '].includes(e.key)) e.preventDefault();
+  keys[e.key] = true;
+  if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (gameState === 'playing' || gameState === 'paused')) togglePause();
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// ── Init ───────────────────────────────────────────────────────
+function initGame() {
+  scoreL = 0; scoreR = 0; rallyCount = 0;
+  particles = []; trails = [];
+  document.getElementById('score-left').textContent = '0';
+  document.getElementById('score-right').textContent = '0';
+  updateRallyBadge();
+  leftPaddle  = { x: PADDLE_MARGIN, y: H/2 - PADDLE_H/2 };
+  rightPaddle = { x: W - PADDLE_MARGIN - PADDLE_W, y: H/2 - PADDLE_H/2 };
+  prevPaddleY = leftPaddle.y; paddleVyL = 0;
+  initBall(0);
+}
+
+function initBall(dir) {
+  const sp = speeds[speedMode].ball;
+  const angle = (Math.random() * 0.5 + 0.18) * (Math.random() < 0.5 ? 1 : -1);
+  const dx = dir === 0 ? (Math.random() < 0.5 ? 1 : -1) : dir;
+  ball = { x: W/2, y: H/2, vx: dx * sp * Math.cos(angle), vy: sp * Math.sin(angle), r: 8, speed: sp };
+}
+
+// ── Rally badge ────────────────────────────────────────────────
+function updateRallyBadge() {
+  const b = document.getElementById('rally-badge');
+  if (rallyCount >= 3) {
+    b.textContent = 'RALLY x' + rallyCount;
+    b.classList.add('visible');
+  } else {
+    b.classList.remove('visible');
+  }
+}
+
+// ── Particles ──────────────────────────────────────────────────
+function spawnParticles(x, y, color, count) {
+  count = count || 12;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, spd = Math.random() * 4 + 1.5;
+    particles.push({ x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd,
+      life: 1, decay: 0.03 + Math.random()*0.04, r: Math.random()*4+1.5, color });
+  }
+}
+function updateParticles() {
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.93; p.vy *= 0.93; p.life -= p.decay;
+  }
+}
+function addTrail() {
+  trails.push({ x: ball.x, y: ball.y });
+  if (trails.length > 16) trails.shift();
+}
+
+// ── Flash ──────────────────────────────────────────────────────
+function triggerFlash(color) {
+  const el = document.getElementById('flash');
+  el.style.background = color; el.style.opacity = '0.16';
+  setTimeout(() => { el.style.opacity = '0'; }, 130);
+}
+function popScore(id) {
+  const el = document.getElementById(id);
+  el.classList.add('pop');
+  setTimeout(() => el.classList.remove('pop'), 200);
+}
+
+// ── Draw ───────────────────────────────────────────────────────
+function drawCourt() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.strokeStyle='rgba(0,229,255,0.07)'; ctx.lineWidth=1; ctx.setLineDash([8,10]);
+  ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
+  ctx.save();
+  ctx.strokeStyle='rgba(0,229,255,0.04)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(W/2,H/2,70,0,Math.PI*2); ctx.stroke(); ctx.restore();
+  ctx.save();
+  ctx.strokeStyle='rgba(0,229,255,0.06)'; ctx.lineWidth=1;
+  ctx.strokeRect(1,1,W-2,H-2); ctx.restore();
+}
+
+function drawPaddle(p, color, glowColor) {
+  ctx.save();
+  ctx.shadowColor = glowColor; ctx.shadowBlur = 24; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(p.x, p.y, PADDLE_W, PADDLE_H, 6); ctx.fill();
+  const gr = ctx.createLinearGradient(p.x, p.y, p.x+PADDLE_W, p.y);
+  gr.addColorStop(0,'rgba(255,255,255,0.28)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.shadowBlur=0; ctx.fillStyle=gr;
+  ctx.beginPath(); ctx.roundRect(p.x, p.y, PADDLE_W/2, PADDLE_H, [6,0,0,6]); ctx.fill();
+  ctx.restore();
+}
+
+function drawBall() {
+  for (let i = 0; i < trails.length; i++) {
+    const t = trails[i], frac = i / trails.length;
+    const r = Math.max(0, ball.r * frac * 0.85);
+    ctx.save();
+    ctx.globalAlpha = frac * 0.26; ctx.fillStyle = '#00e5ff';
+    ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  ctx.save();
+  ctx.shadowColor='#00e5ff'; ctx.shadowBlur=28;
+  const g = ctx.createRadialGradient(ball.x-2, ball.y-2, 1, ball.x, ball.y, ball.r);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.4,'#a0f0ff'); g.addColorStop(1,'#00e5ff');
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, Math.max(0.5, ball.r), 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.save(); ctx.globalAlpha=p.life; ctx.fillStyle=p.color;
+    ctx.shadowColor=p.color; ctx.shadowBlur=8;
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0, p.r*p.life), 0, Math.PI*2); ctx.fill(); ctx.restore();
+  }
+}
+
+function drawSpeedBar() {
+  const base = speeds[speedMode].ball;
+  const ratio = clamp((ball.speed - base) / (base * 0.9), 0, 1);
+  const bw=56, bh=4, bx=W-bw-10, by=10;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,0.06)';
+  ctx.roundRect(bx,by,bw,bh,2); ctx.fill();
+  if (ratio > 0.01) {
+    ctx.fillStyle = ratio > 0.65 ? '#ff3d71' : ratio > 0.32 ? '#ffd166' : '#00e5ff';
+    ctx.roundRect(bx,by,bw*ratio,bh,2); ctx.fill();
+  }
+  ctx.fillStyle='rgba(255,255,255,0.2)'; ctx.font='8px Space Mono,monospace';
+  ctx.fillText('SPD', bx, by-2); ctx.restore();
+}
+
+// ── AI ─────────────────────────────────────────────────────────
+function aiMove() {
+  const spd = speeds[speedMode].ai;
+  const lag = speedMode === 'slow' ? 0.52 : speedMode === 'normal' ? 0.75 : 0.93;
+  const target = ball.y * lag + (H/2) * (1-lag) - PADDLE_H/2;
+  rightPaddle.y = clamp(rightPaddle.y + clamp(target - rightPaddle.y, -spd, spd), 0, H-PADDLE_H);
+}
+
+// ── Player ─────────────────────────────────────────────────────
+function updatePlayerPaddle() {
+  prevPaddleY = leftPaddle.y;
+  if (controlMode === 'mouse') {
+    const diff = (mouseY - PADDLE_H/2) - leftPaddle.y;
+    leftPaddle.y = clamp(leftPaddle.y + clamp(diff, -14, 14), 0, H-PADDLE_H);
+  } else {
+    if (keys['w'] || keys['W'] || keys['ArrowUp'])
+      leftPaddle.y = clamp(leftPaddle.y - 7, 0, H-PADDLE_H);
+    if (keys['s'] || keys['S'] || keys['ArrowDown'])
+      leftPaddle.y = clamp(leftPaddle.y + 7, 0, H-PADDLE_H);
+  }
+  paddleVyL = leftPaddle.y - prevPaddleY;
+}
+
+// ── Ball ───────────────────────────────────────────────────────
+function updateBall() {
+  addTrail();
+  ball.x += ball.vx; ball.y += ball.vy;
+
+  if (ball.y - ball.r < 0)  { ball.y = ball.r;    ball.vy =  Math.abs(ball.vy); beep(380,0.05,0.12); spawnParticles(ball.x,0,'#00e5ff',5); }
+  if (ball.y + ball.r > H)  { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy); beep(380,0.05,0.12); spawnParticles(ball.x,H,'#00e5ff',5); }
+
+  function tryHit(paddle, side, pvy) {
+    const cx = clamp(ball.x, paddle.x, paddle.x+PADDLE_W);
+    const cy = clamp(ball.y, paddle.y, paddle.y+PADDLE_H);
+    const dx = ball.x-cx, dy = ball.y-cy;
+    if (dx*dx + dy*dy >= ball.r*ball.r) return;
+
+    // Push ball clear
+    ball.x = side > 0 ? paddle.x+PADDLE_W+ball.r+0.5 : paddle.x-ball.r-0.5;
+
+    const relHit = (ball.y - (paddle.y + PADDLE_H/2)) / (PADDLE_H/2);
+    const spin = (pvy || 0) * 0.42;
+
+    // Speed: edge hit slows, center hit accelerates, cap at 1.9x base
+    const base = speeds[speedMode].ball;
+    if (Math.abs(relHit) > 0.68) {
+      ball.speed = Math.max(base * 0.82, ball.speed * 0.90);  // edge → slower
+    } else {
+      ball.speed = Math.min(ball.speed * 1.05, base * 1.9);   // center → faster
+    }
+
+    ball.vx = side * Math.abs(ball.vx);
+    ball.vy = relHit * ball.speed * 1.1 + spin;
+    const mag = Math.hypot(ball.vx, ball.vy);
+    if (mag > 0) { ball.vx = ball.vx/mag*ball.speed; ball.vy = ball.vy/mag*ball.speed; }
+
+    rallyCount++;
+    updateRallyBadge();
+    beep(280 + Math.abs(relHit)*220, 0.07, 0.18, 'square');
+    spawnParticles(ball.x, ball.y, side > 0 ? '#00e5ff' : '#ff3d71', 10 + Math.min(rallyCount, 14));
+  }
+
+  tryHit(leftPaddle,  1,  paddleVyL);
+  tryHit(rightPaddle, -1, 0);
+
+  // Score
+  if (ball.x - ball.r < 0) {
+    scoreR++;
+    document.getElementById('score-right').textContent = scoreR;
+    popScore('score-right'); triggerFlash('#ff3d71');
+    beep(180, 0.28, 0.22, 'sawtooth');
+    spawnParticles(12, ball.y, '#ff3d71', 26);
+    rallyCount = 0; updateRallyBadge();
+    if (scoreR >= WIN_SCORE) { endGame(false); return; }
+    initBall(1); trails = [];
+  }
+  if (ball.x + ball.r > W) {
+    scoreL++;
+    document.getElementById('score-left').textContent = scoreL;
+    popScore('score-left'); triggerFlash('#00e5ff');
+    beep(540, 0.2, 0.22, 'sine');
+    spawnParticles(W-12, ball.y, '#00e5ff', 26);
+    rallyCount = 0; updateRallyBadge();
+    if (scoreL >= WIN_SCORE) { endGame(true); return; }
+    initBall(-1); trails = [];
+  }
+}
+
+// ── Pause ──────────────────────────────────────────────────────
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    document.getElementById('pause-overlay').classList.remove('hidden');
+    document.getElementById('pause-btn').textContent = '\u25B6 RESUME';
+  } else if (gameState === 'paused') {
+    resumeGame();
+  }
+}
+function resumeGame() {
+  gameState = 'playing';
+  document.getElementById('pause-overlay').classList.add('hidden');
+  document.getElementById('pause-btn').textContent = '\u23F8 PAUSE';
+  gameLoop();
+}
+
+// ── End ────────────────────────────────────────────────────────
+function endGame(playerWon) {
+  gameState = 'ended';
+  document.getElementById('overlay-title').textContent = playerWon ? 'YOU WIN!' : 'CPU WINS';
+  document.getElementById('overlay-title').style.color = playerWon ? 'var(--accent)' : 'var(--accent2)';
+  document.getElementById('overlay-sub').textContent = 'Final: ' + scoreL + ' \u2014 ' + scoreR;
+  document.getElementById('start-btn').textContent = 'PLAY AGAIN';
+  document.getElementById('overlay').classList.remove('hidden');
+  beep(playerWon ? 660 : 220, 0.55, 0.25, playerWon ? 'sine' : 'sawtooth');
+}
+
+// ── Loop ───────────────────────────────────────────────────────
+let animId;
+function gameLoop() {
+  if (gameState !== 'playing') return;
+  updatePlayerPaddle();
+  aiMove();
+  updateBall();
+  updateParticles();
+  drawCourt();
+  drawSpeedBar();
+  drawParticles();
+  drawPaddle(leftPaddle,  '#00e5ff', 'rgba(0,229,255,0.6)');
+  drawPaddle(rightPaddle, '#ff3d71', 'rgba(255,61,113,0.6)');
+  drawBall();
+  animId = requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  cancelAnimationFrame(animId);
+  initGame(); gameState = 'playing';
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('pause-btn').textContent = '\u23F8 PAUSE';
+  updateHint();
+  gameLoop();
+}
+
+function updateHint() {
+  document.getElementById('hint').textContent = controlMode === 'mouse'
+    ? 'Move mouse to control paddle \xb7 P to pause'
+    : 'W / S or \u2191 / \u2193 keys to control \xb7 P to pause';
+}
+
+// ── Wiring ─────────────────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('pause-btn').addEventListener('click', togglePause);
+document.getElementById('resume-btn').addEventListener('click', resumeGame);
+document.getElementById('menu-btn').addEventListener('click', () => {
+  cancelAnimationFrame(animId); gameState = 'idle';
+  document.getElementById('pause-overlay').classList.add('hidden');
+  document.getElementById('overlay').classList.remove('hidden');
+  document.getElementById('overlay-title').textContent = 'PING PONG';
+  document.getElementById('overlay-title').style.color = 'var(--accent)';
+  document.getElementById('overlay-sub').textContent = 'First to 7 wins';
+  document.getElementById('start-btn').textContent = 'START';
+  document.getElementById('pause-btn').textContent = '\u23F8 PAUSE';
+  drawCourt();
+});
+document.querySelectorAll('[data-speed]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-speed]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); speedMode = btn.dataset.speed;
+  });
+});
+document.querySelectorAll('[data-ctrl]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-ctrl]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); controlMode = btn.dataset.ctrl; updateHint();
+  });
+});
+
+drawCourt();
+</script>
+</body>
+</html>
